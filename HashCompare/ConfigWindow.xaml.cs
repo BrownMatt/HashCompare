@@ -25,6 +25,8 @@ public partial class ConfigWindow
         TxtExcludeFiles.Text = config.ExcludeFiles;
         TxtDiffToolPath.Text = config.DiffToolPath;
         TxtDiffToolArguments.Text = config.DiffToolArguments;
+        TxtViewerToolPath.Text = config.ViewerToolPath;
+        TxtViewerToolArguments.Text = config.ViewerToolArguments;
     }
 
     private void Ok_Click(object sender, RoutedEventArgs e)
@@ -33,18 +35,31 @@ public partial class ConfigWindow
         _config.ExcludeFiles = TxtExcludeFiles.Text.Trim();
         _config.DiffToolPath = TxtDiffToolPath.Text.Trim();
         _config.DiffToolArguments = TxtDiffToolArguments.Text.Trim();
+        _config.ViewerToolPath = TxtViewerToolPath.Text.Trim();
+        _config.ViewerToolArguments = TxtViewerToolArguments.Text.Trim();
         DialogResult = true;
     }
 
     private void BrowseDiffTool_Click(object sender, RoutedEventArgs e)
     {
+        if (BrowseForExecutable("Select diff tool") is { } path)
+            TxtDiffToolPath.Text = path;
+    }
+
+    private void BrowseViewerTool_Click(object sender, RoutedEventArgs e)
+    {
+        if (BrowseForExecutable("Select viewer tool") is { } path)
+            TxtViewerToolPath.Text = path;
+    }
+
+    private static string? BrowseForExecutable(string title)
+    {
         using var dialog = new WinForms.OpenFileDialog
         {
-            Title = "Select diff tool",
+            Title = title,
             Filter = "Executables (*.exe;*.cmd;*.bat)|*.exe;*.cmd;*.bat|All files (*.*)|*.*"
         };
-        if (dialog.ShowDialog() == WinForms.DialogResult.OK)
-            TxtDiffToolPath.Text = dialog.FileName;
+        return dialog.ShowDialog() == WinForms.DialogResult.OK ? dialog.FileName : null;
     }
 
     private void ScanFolders_Click(object sender, RoutedEventArgs e)
@@ -138,18 +153,6 @@ public partial class ConfigWindow
     }
 
     /// <summary>Appends new entries to a semicolon-delimited list, de-duplicating case-insensitively.</summary>
-    private static string Append(string existing, IReadOnlyList<string> additions)
-    {
-        var parts = existing
-            .Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-            .ToList();
-
-        foreach (var addition in additions)
-        {
-            if (!parts.Contains(addition, StringComparer.OrdinalIgnoreCase))
-                parts.Add(addition);
-        }
-
-        return string.Join(";", parts);
-    }
+    private static string Append(string existing, IReadOnlyList<string> additions) =>
+        WildcardMatcher.Append(existing, additions);
 }

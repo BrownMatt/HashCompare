@@ -127,7 +127,7 @@ public partial class MainWindow
         RefreshSourceHistory();
 
         // Snapshot exclude rules so the background thread doesn't touch UI/config state.
-        var folderPatterns = WildcardMatcher.Compile(_config.ExcludeFolders);
+        var folderPatterns = WildcardMatcher.CompileFolderPatterns(_config.ExcludeFolders);
         var filePatterns = WildcardMatcher.Compile(WildcardMatcher.ExpandFileExcludes(_config.ExcludeFiles));
 
         SetBusy(true);
@@ -166,7 +166,7 @@ public partial class MainWindow
     private static List<FileComparisonResult> BuildComparison(
         string sourceDir,
         string destDir,
-        IReadOnlyList<System.Text.RegularExpressions.Regex> folderPatterns,
+        WildcardMatcher.FolderPatternSet folderPatterns,
         IReadOnlyList<System.Text.RegularExpressions.Regex> filePatterns,
         IProgress<(int done, int total)> progress)
     {
@@ -176,10 +176,7 @@ public partial class MainWindow
                 return true;
 
             var dir = Path.GetDirectoryName(relativePath);
-            if (string.IsNullOrEmpty(dir))
-                return false;
-
-            return dir.Split('\\', '/').Any(segment => WildcardMatcher.IsMatch(folderPatterns, segment));
+            return !string.IsNullOrEmpty(dir) && WildcardMatcher.IsFolderExcluded(folderPatterns, dir);
         }
 
         var sourceFiles = Directory.GetFiles(sourceDir, "*", SearchOption.AllDirectories)
@@ -351,6 +348,174 @@ public partial class MainWindow
                 "No diff tool was found. Configure one under Config, or install WinMerge or VS Code.\n\n" +
                 $"Source: {result.SourceFullPath}\nDestination: {result.DestFullPath}",
                 "Compare", MessageBoxButton.OK, MessageBoxImage.Information);
+        }
+    }
+
+    // ----- Row context menu -----
+
+    /// <summary>The row under the cursor when the context menu opened.</summary>
+    private FileComparisonResult? _menuRow;
+
+    private void DgResults_ContextMenuOpening(object sender, System.Windows.Controls.ContextMenuEventArgs e)
+    {
+        var row = FindRow(e.OriginalSource as DependencyObject);
+        if (row?.Item is not FileComparisonResult result)
+        {
+            // No row under the cursor (header, empty space): show no menu.
+            e.Handled = true;
+            return;
+        }
+
+        row.IsSelected = true;
+        _menuRow = result;
+
+        // View and Delete apply only to single-file rows.
+        var singleFile = result.Status is "Missing" or "New";
+        MenuView.Visibility = singleFile ? Visibility.Visible : Visibility.Collapsed;
+        MenuDelete.Visibility = MenuView.Visibility;
+
+        MenuHideFile.Header = $"File name '{EscapeMenuText(result.File)}'";
+
+        var extension = Path.GetExtension(result.File);
+        MenuHideExtension.Visibility = string.IsNullOrEmpty(extension) ? Visibility.Collapsed : Visibility.Visible;
+        MenuHideExtension.Header = $"Extension '*{extension}'";
+
+        MenuHideFolder.Visibility = string.IsNullOrEmpty(result.Folder) ? Visibility.Collapsed : Visibility.Visible;
+        MenuHideFolder.Header = $"Folder '{EscapeMenuText(result.Folder)}'";
+    }
+
+    /// <summary>Walks up from the right-click source to the containing DataGrid row, if any.</summary>
+    private static System.Windows.Controls.DataGridRow? FindRow(DependencyObject? source)
+    {
+        while (source != null)
+        {
+            if (source is System.Windows.Controls.DataGridRow row)
+                return row;
+
+            // Visual tree for visuals; logical tree for content elements such as Run.
+            source = source is System.Windows.Media.Visual or System.Windows.Media.Media3D.Visual3D
+                ? System.Windows.Media.VisualTreeHelper.GetParent(source)
+                : LogicalTreeHelper.GetParent(source);
+        }
+
+        return null;
+    }
+
+    /// <summary>MenuItem treats '_' as an access-key marker, so file names need it doubled.</summary>
+    private static string EscapeMenuText(string text) => text.Replace("_", "__");
+
+    /// <summary>Opens the single existing copy with the configured viewer or the Windows default app.</summary>
+    private void ViewFile_Click(object sender, RoutedEventArgs e)
+    {
+        if (_menuRow is not { } result)
+            return;
+
+        var file = result.Status == "New" ? result.DestFullPath : result.SourceFullPath;
+        try
+        {
+            if (!string.IsNullOrWhiteSpace(_config.ViewerToolPath))
+            {
+                if (!File.Exists(_config.ViewerToolPath))
+                {
+                    System.Windows.MessageBox.Show(
+                        $"The viewer tool was not found:\n{_config.ViewerToolPath}\n\nFix the path under Config.",
+                        "View", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    return;
+                }
+
+                var template = string.IsNullOrWhiteSpace(_config.ViewerToolArguments)
+                    ? "\"{file}\""
+                    : _config.ViewerToolArguments;
+                var args = template.Replace("{file}", file);
+                Process.Start(new ProcessStartInfo(_config.ViewerToolPath, args) { UseShellExecute = false });
+            }
+            else
+            {
+                Process.Start(new ProcessStartInfo(file) { UseShellExecute = true });
+            }
+        }
+        catch (Exception ex)
+        {
+            ShowError(ex);
+        }
+    }
+
+    private void HideFileName_Click(object sender, RoutedEventArgs e)
+    {
+        if (_menuRow is { } result)
+            AppendFileExclude(result.File);
+    }
+
+    private void HideExtension_Click(object sender, RoutedEventArgs e)
+    {
+        if (_menuRow is not { } result)
+            return;
+
+        var extension = Path.GetExtension(result.File);
+        if (!string.IsNullOrEmpty(extension))
+            AppendFileExclude("*" + extension);
+    }
+
+    private void HideFolder_Click(object sender, RoutedEventArgs e)
+    {
+        if (_menuRow is not { } result || string.IsNullOrEmpty(result.Folder))
+            return;
+
+        _config.ExcludeFolders = WildcardMatcher.Append(_config.ExcludeFolders, [result.Folder]);
+        ConfigService.Save(_config);
+        RemoveExcludedRows();
+    }
+
+    private void AppendFileExclude(string pattern)
+    {
+        _config.ExcludeFiles = WildcardMatcher.Append(_config.ExcludeFiles, [pattern]);
+        ConfigService.Save(_config);
+        RemoveExcludedRows();
+    }
+
+    /// <summary>
+    /// Removes rows that the current exclude rules match, with the same compiled patterns the next
+    /// comparison will use, so the grid and the next run agree.
+    /// </summary>
+    private void RemoveExcludedRows()
+    {
+        var folderPatterns = WildcardMatcher.CompileFolderPatterns(_config.ExcludeFolders);
+        var filePatterns = WildcardMatcher.Compile(WildcardMatcher.ExpandFileExcludes(_config.ExcludeFiles));
+
+        var matches = _comparisonResults
+            .Where(r => WildcardMatcher.IsMatch(filePatterns, r.File)
+                        || WildcardMatcher.IsFolderExcluded(folderPatterns, r.Folder))
+            .ToList();
+
+        foreach (var match in matches)
+            _comparisonResults.Remove(match);
+
+        UpdateStatusCounts();
+    }
+
+    /// <summary>Deletes the single existing copy of a Missing (source) or New (destination) file.</summary>
+    private void DeleteFile_Click(object sender, RoutedEventArgs e)
+    {
+        if (_menuRow is not { } result || result.Status is not ("Missing" or "New"))
+            return;
+
+        var (path, side) = result.Status == "New"
+            ? (result.DestFullPath, "destination")
+            : (result.SourceFullPath, "source");
+
+        if (System.Windows.MessageBox.Show($"Delete this {side} file?\n\n{path}",
+                "Confirm Delete", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes)
+            return;
+
+        try
+        {
+            File.Delete(path);
+            _comparisonResults.Remove(result);
+            UpdateStatusCounts();
+        }
+        catch (Exception ex)
+        {
+            ShowError(ex);
         }
     }
 

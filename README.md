@@ -42,6 +42,8 @@ dotnet run --project HashCompare/HashCompare.csproj
    and combine with the status checkboxes. Plain text matches anywhere (case-insensitive);
    include `*` or `?` to switch to wildcard matching (e.g. `*.log`, `202?-report*`). The
    filters stay applied when you re-run a comparison.
+6. **Right-click a row** for more actions: **View** opens the file, **Hide** adds an
+   exclude rule for it, and **Delete file** removes it from disk (see below).
 
 On the next launch, the Source and Destination fields are pre-filled with the folders from
 your most recent comparison.
@@ -66,6 +68,24 @@ By default, **Identical** files are hidden; Different / Missing / New are shown.
 - **Remove from Dest** — deletes the destination file (after a confirmation prompt).
 - **Compare** — opens the two files side-by-side in your diff tool (see configuration below).
 
+### Right-click menu
+
+Right-click any row to open a context menu:
+
+- **View** — shown only for **Missing** / **New** rows (the file exists on one side).
+  Opens the one existing copy with the configured **viewer tool**, or with the Windows
+  default application when no viewer is set.
+- **Hide ▸** — adds an exclude rule and saves it to the configuration. Matching rows leave
+  the grid at once, and the next comparison skips those files. Three choices show the real
+  values from the row:
+  - **File name 'report.tmp'** — excludes that exact file name everywhere.
+  - **Extension '*.tmp'** — excludes every file with that extension (hidden when the file
+    has no extension).
+  - **Folder 'docs\sub'** — excludes that exact relative folder (hidden for files in the
+    comparison root). Other folders that share the same leaf name stay visible.
+- **Delete file** — shown only for **Missing** / **New** rows. Deletes the one existing
+  copy from disk (source for Missing, destination for New) after a confirmation prompt.
+
 ---
 
 ## Features
@@ -74,6 +94,8 @@ By default, **Identical** files are hidden; Different / Missing / New are shown.
 - Color-coded, filterable results grid (Folder · File · Status · Actions).
 - Live folder-path and file-name text filters (substring or `*`/`?` wildcards).
 - One-click reconcile actions per row (copy / replace / remove / diff).
+- Right-click row menu: view a single-sided file, hide by name / extension / folder
+  (saved as exclude rules), or delete a single-sided file.
 - Background comparison with a progress bar so the UI stays responsive on large trees.
 - Remembered **folder-set history** (up to 25 pairs) in an editable Source drop-down, with
   automatic pre-fill of the last-used pair on startup.
@@ -95,6 +117,13 @@ saved to:
 This same file also stores your folder-set history. It's created automatically; if it's ever
 corrupted, the app falls back to defaults rather than failing to start.
 
+### Viewer tool
+
+- **Viewer tool path** — full path to the application used by the right-click **View**
+  action. Leave **blank** to open files with the Windows default application.
+- **Viewer tool arguments** — the argument template passed to the tool. The token `{file}`
+  is replaced with the file path. Default: `"{file}"`.
+
 ### Diff tool
 
 - **Diff tool path** — full path to the executable used by the row **Compare** action
@@ -106,11 +135,16 @@ corrupted, the app falls back to defaults rather than failing to start.
 
 ### Exclude folders
 
-A semicolon-delimited list of folder names to skip during comparison. **Wildcards** `*` and
-`?` are supported, and a pattern matches **any** folder of that name anywhere in the tree.
+A semicolon-delimited list of folder patterns to skip during comparison. **Wildcards** `*`
+and `?` are supported. Two pattern forms exist:
+
+- A **name** without a path separator (`bin`, `temp*`) matches **any** folder of that name
+  anywhere in the tree.
+- A **relative path** with a separator (`docs\sub`, `docs\*`) matches that exact path under
+  the comparison roots. The right-click **Hide ▸ Folder** action writes this form.
 
 ```
-bin;obj;.git;node_modules;temp*
+bin;obj;.git;node_modules;temp*;docs\sub
 ```
 
 Click **Scan…** above this field to list every folder name found under the current source and
@@ -120,7 +154,7 @@ destination; tick the ones you want and choose **Exclude selected** to append th
 
 A semicolon-delimited list of file types / name patterns to skip. Bare extensions are
 expanded automatically — `.tmp` (or `tmp`) becomes `*.tmp`. Entries that already contain
-wildcards are used as-is.
+wildcards are used as-is, and so are exact file names such as `Thumbs.db`.
 
 ```
 .tmp;.log;~$*;Thumbs.db

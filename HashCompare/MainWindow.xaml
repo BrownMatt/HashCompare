@@ -175,7 +175,20 @@
 
         <DataGrid x:Name="DgResults" Grid.Row="3" AutoGenerateColumns="False" IsReadOnly="True"
                   AlternatingRowBackground="{x:Null}"
-                  Margin="0,5,0,0">
+                  Margin="0,5,0,0"
+                  ContextMenuOpening="DgResults_ContextMenuOpening">
+            <DataGrid.ContextMenu>
+                <ContextMenu>
+                    <!-- Headers and visibility are set per row in DgResults_ContextMenuOpening -->
+                    <MenuItem x:Name="MenuView" Header="View" Click="ViewFile_Click"/>
+                    <MenuItem x:Name="MenuHide" Header="Hide">
+                        <MenuItem x:Name="MenuHideFile" Click="HideFileName_Click"/>
+                        <MenuItem x:Name="MenuHideExtension" Click="HideExtension_Click"/>
+                        <MenuItem x:Name="MenuHideFolder" Click="HideFolder_Click"/>
+                    </MenuItem>
+                    <MenuItem x:Name="MenuDelete" Header="Delete file" Click="DeleteFile_Click"/>
+                </ContextMenu>
+            </DataGrid.ContextMenu>
             <DataGrid.Columns>
                 <!-- Folder = 1/2 of the grid, File = 1/4, Status + Actions share the last 1/4 -->
                 <DataGridTextColumn Header="Folder" Binding="{Binding Folder}" Width="2*" ElementStyle="{StaticResource FolderCellText}"/>

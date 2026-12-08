@@ -1,5 +1,35 @@
 # Port Status
 
+## Feature parity: row context menu (2026-12-08)
+
+The WPF app gained a right-click row menu (View / Hide / Delete file) and the port received
+the same feature the same day. Changes:
+
+- **Core:** `WildcardMatcher` gained `CompileFolderPatterns` / `IsFolderExcluded`
+  (full-relative-path folder patterns next to the segment patterns) and a shared `Append`
+  helper; `ExpandFileExcludes` no longer corrupts exact file names (`Thumbs.db` stays
+  `Thumbs.db`); `ComparisonEngine.BuildComparison` takes a `FolderPatternSet`.
+  `AppConfig` gained `ViewerToolPath` / `ViewerToolArguments`.
+- **App:** `Services/ViewerLauncher.cs` (per-OS file open: configured tool → shell open /
+  `open` / `xdg-open`); context menu on the DataGrid (`MainWindow.axaml` + code-behind
+  right-click row tracking via a tunnel `PointerPressed` handler); five new ViewModel
+  commands (ViewFile, HideFileName, HideExtension, HideFolder, DeleteFile) and
+  `RemoveExcludedRows`; `ConfigWindow` gained a Viewer tool section.
+- **Fixes found during the work:**
+  - The "Remove from Dest" button was bound to `CopyToDestCommand` (the deliberate reuse in
+    the plan covered "Replace Dest" only). It now binds to `RemoveFromDestCommand`.
+  - `ComparisonEngineTests.BuildComparisonReturnsCorrectCounts` asserted identical=2 /
+    missing=1, but its own fixture makes two source-only files. It failed on the untouched
+    code too (control case run). Corrected to identical=1 / missing=2.
+- **Verification:** `dotnet build HashCompare.slnx` 0 errors (same 4 pre-existing
+  nullability warnings); `dotnet test` 54/54 pass; runtime GUI smoke via UIA + posted
+  right-clicks on fixture trees — menu per status, Hide extension and Hide folder
+  (grid + config.json verified), delete with confirmation (file removed on disk),
+  no menu on empty space.
+- **Known remaining issue (not fixed):** `DiffToolLauncher.DetectDiffTool` launches
+  `code` with the literal `{left}`/`{right}` placeholders during detection, so the VS Code
+  fallback opens twice (once with garbage arguments). Pre-existing; flagged for a later fix.
+
 ## Overview
 Phase 1 (Scaffolding) is complete. Phase 2 (Core Extraction + Tests) is complete. Phase 3 (MainWindowViewModel + MainWindow) is complete. Phase 4 (Dialogs: MessageDialog, ConfigWindow, ScanSelectWindow) is complete. Phase 5 (DiffToolLauncher) is complete. Phase 6 (Automated Verification) is partial — build verification complete, runtime GUI tests pending manual execution. All Avalonia UI layer files compile successfully.
 

@@ -27,4 +27,13 @@ public sealed class AppConfig
     /// with the source and destination file paths.
     /// </summary>
     public string DiffToolArguments { get; set; } = "\"{left}\" \"{right}\"";
+
+    /// <summary>
+    /// Full path to the application for the row "View" action. Empty = open the file with the
+    /// OS default application.
+    /// </summary>
+    public string ViewerToolPath { get; set; } = string.Empty;
+
+    /// <summary>Argument template for the viewer. The token <c>{file}</c> is replaced with the file path.</summary>
+    public string ViewerToolArguments { get; set; } = "\"{file}\"";
 }

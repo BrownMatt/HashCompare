@@ -159,7 +159,7 @@ public partial class MainWindowViewModel : ObservableObject
         RefreshSourceHistory();
 
         // Snapshot exclude rules so the background thread doesn't touch UI/config state.
-        var folderPatterns = WildcardMatcher.Compile(_config.ExcludeFolders);
+        var folderPatterns = WildcardMatcher.CompileFolderPatterns(_config.ExcludeFolders);
         var filePatterns = WildcardMatcher.Compile(WildcardMatcher.ExpandFileExcludes(_config.ExcludeFiles));
 
         IsBusy = true;
@@ -254,6 +254,96 @@ public partial class MainWindowViewModel : ObservableObject
         {
             var message = $"No diff tool was found. Configure one under Config, or install WinMerge or VS Code.\n\nSource: {result.SourceFullPath}\nDestination: {result.DestFullPath}";
             Task.Run(async () => await _dialogs.ShowInfoAsync("Compare", message));
+        }
+    }
+
+    // ----- Row context-menu actions -----
+
+    /// <summary>Opens the single existing copy with the configured viewer or the OS default app.</summary>
+    [RelayCommand]
+    private async Task ViewFileAsync(FileComparisonResult result)
+    {
+        var file = result.Status == FileStatus.New ? result.DestFullPath : result.SourceFullPath;
+        try
+        {
+            if (!ViewerLauncher.TryLaunch(_config, file))
+                await _dialogs.ShowInfoAsync("View",
+                    $"The viewer tool was not found:\n{_config.ViewerToolPath}\n\nFix the path under Config.");
+        }
+        catch (Exception ex)
+        {
+            await _dialogs.ShowErrorAsync(ex.Message);
+        }
+    }
+
+    [RelayCommand]
+    private void HideFileName(FileComparisonResult result) => AppendFileExclude(result.File);
+
+    [RelayCommand]
+    private void HideExtension(FileComparisonResult result)
+    {
+        var extension = Path.GetExtension(result.File);
+        if (!string.IsNullOrEmpty(extension))
+            AppendFileExclude("*" + extension);
+    }
+
+    [RelayCommand]
+    private void HideFolder(FileComparisonResult result)
+    {
+        if (string.IsNullOrEmpty(result.Folder))
+            return;
+
+        _config.ExcludeFolders = WildcardMatcher.Append(_config.ExcludeFolders, [result.Folder]);
+        ConfigService.Save(_config);
+        RemoveExcludedRows();
+    }
+
+    private void AppendFileExclude(string pattern)
+    {
+        _config.ExcludeFiles = WildcardMatcher.Append(_config.ExcludeFiles, [pattern]);
+        ConfigService.Save(_config);
+        RemoveExcludedRows();
+    }
+
+    /// <summary>
+    /// Removes rows that the current exclude rules match, with the same compiled patterns the next
+    /// comparison will use, so the grid and the next run agree.
+    /// </summary>
+    private void RemoveExcludedRows()
+    {
+        var folderPatterns = WildcardMatcher.CompileFolderPatterns(_config.ExcludeFolders);
+        var filePatterns = WildcardMatcher.Compile(WildcardMatcher.ExpandFileExcludes(_config.ExcludeFiles));
+
+        _allResults.RemoveAll(r => WildcardMatcher.IsMatch(filePatterns, r.File)
+                                   || WildcardMatcher.IsFolderExcluded(folderPatterns, r.Folder));
+        ApplyFilter();
+        UpdateStatusCounts();
+    }
+
+    /// <summary>Deletes the single existing copy of a Missing (source) or New (destination) file.</summary>
+    [RelayCommand]
+    private async Task DeleteFileAsync(FileComparisonResult result)
+    {
+        if (result.Status is not (FileStatus.Missing or FileStatus.New))
+            return;
+
+        var (path, side) = result.Status == FileStatus.New
+            ? (result.DestFullPath, "destination")
+            : (result.SourceFullPath, "source");
+
+        if (!await _dialogs.ConfirmAsync("Confirm Delete", $"Delete this {side} file?\n\n{path}"))
+            return;
+
+        try
+        {
+            File.Delete(path);
+            _allResults.Remove(result);
+            ApplyFilter();
+            UpdateStatusCounts();
+        }
+        catch (Exception ex)
+        {
+            await _dialogs.ShowErrorAsync(ex.Message);
         }
     }
 

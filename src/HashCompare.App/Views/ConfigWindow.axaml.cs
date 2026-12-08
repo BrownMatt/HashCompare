@@ -29,6 +29,8 @@ public partial class ConfigWindow : Window
         TxtExcludeFiles.Text = config.ExcludeFiles;
         TxtDiffToolPath.Text = config.DiffToolPath;
         TxtDiffToolArguments.Text = config.DiffToolArguments;
+        TxtViewerToolPath.Text = config.ViewerToolPath;
+        TxtViewerToolArguments.Text = config.ViewerToolArguments;
     }
 
     private void Ok_Click(object? sender, RoutedEventArgs e)
@@ -37,6 +39,8 @@ public partial class ConfigWindow : Window
         _config.ExcludeFiles = (TxtExcludeFiles.Text ?? "").Trim();
         _config.DiffToolPath = (TxtDiffToolPath.Text ?? "").Trim();
         _config.DiffToolArguments = (TxtDiffToolArguments.Text ?? "").Trim();
+        _config.ViewerToolPath = (TxtViewerToolPath.Text ?? "").Trim();
+        _config.ViewerToolArguments = (TxtViewerToolArguments.Text ?? "").Trim();
         Close(true);
     }
 
@@ -44,9 +48,21 @@ public partial class ConfigWindow : Window
 
     private async void BrowseDiffTool_Click(object? sender, RoutedEventArgs e)
     {
+        if (await BrowseForExecutableAsync("Select diff tool") is { } path)
+            TxtDiffToolPath.Text = path;
+    }
+
+    private async void BrowseViewerTool_Click(object? sender, RoutedEventArgs e)
+    {
+        if (await BrowseForExecutableAsync("Select viewer tool") is { } path)
+            TxtViewerToolPath.Text = path;
+    }
+
+    private async Task<string?> BrowseForExecutableAsync(string title)
+    {
         var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
         {
-            Title = "Select diff tool",
+            Title = title,
             AllowMultiple = false,
             FileTypeFilter =
             [
@@ -55,9 +71,7 @@ public partial class ConfigWindow : Window
             ]
         });
 
-        var path = files.Count > 0 ? files[0].TryGetLocalPath() : null;
-        if (path != null)
-            TxtDiffToolPath.Text = path;
+        return files.Count > 0 ? files[0].TryGetLocalPath() : null;
     }
 
     private async void ScanFolders_Click(object? sender, RoutedEventArgs e)
@@ -91,18 +105,6 @@ public partial class ConfigWindow : Window
     }
 
     /// <summary>Appends new entries to a semicolon-delimited list, de-duplicating case-insensitively.</summary>
-    private static string Append(string existing, IReadOnlyList<string> additions)
-    {
-        var parts = existing
-            .Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-            .ToList();
-
-        foreach (var addition in additions)
-        {
-            if (!parts.Contains(addition, StringComparer.OrdinalIgnoreCase))
-                parts.Add(addition);
-        }
-
-        return string.Join(";", parts);
-    }
+    private static string Append(string existing, IReadOnlyList<string> additions) =>
+        WildcardMatcher.Append(existing, additions);
 }
