@@ -17,7 +17,7 @@ public static class ComparisonEngine
     public static List<FileComparisonResult> BuildComparison(
         string sourceDir,
         string destDir,
-        IReadOnlyList<Regex> folderPatterns,
+        WildcardMatcher.FolderPatternSet folderPatterns,
         IReadOnlyList<Regex> filePatterns,
         IProgress<(int done, int total)> progress)
     {
@@ -27,10 +27,7 @@ public static class ComparisonEngine
                 return true;
 
             var dir = Path.GetDirectoryName(relativePath);
-            if (string.IsNullOrEmpty(dir))
-                return false;
-
-            return dir.Split('\\', '/').Any(segment => WildcardMatcher.IsMatch(folderPatterns, segment));
+            return !string.IsNullOrEmpty(dir) && WildcardMatcher.IsFolderExcluded(folderPatterns, dir);
         }
 
         var sourceFiles = Directory.GetFiles(sourceDir, "*", SearchOption.AllDirectories)

@@ -21,19 +21,20 @@ public sealed class ComparisonEngineTests
             Directory.CreateDirectory(Path.Combine(sourceDir, "sub"));
             File.WriteAllText(Path.Combine(sourceDir, "sub", "file3.txt"), "content");
 
-            var patterns = WildcardMatcher.Compile("");
+            var folderPatterns = WildcardMatcher.CompileFolderPatterns("");
+            var filePatterns = WildcardMatcher.Compile("");
             var progress = new Progress<(int, int)>(_ => { });
 
-            var results = ComparisonEngine.BuildComparison(sourceDir, destDir, patterns, patterns, progress);
+            var results = ComparisonEngine.BuildComparison(sourceDir, destDir, folderPatterns, filePatterns, progress);
 
             var identical = results.Count(r => r.Status == FileStatus.Identical);
             var different = results.Count(r => r.Status == FileStatus.Different);
             var missing = results.Count(r => r.Status == FileStatus.Missing);
             var @new = results.Count(r => r.Status == FileStatus.New);
 
-            Assert.Equal(2, identical);
+            Assert.Equal(1, identical); // file1.txt is in both with the same content
             Assert.Equal(0, different);
-            Assert.Equal(1, missing); // sub/file3.txt exists in source but not dest
+            Assert.Equal(2, missing); // file2.txt and sub/file3.txt exist in source only
             Assert.Equal(0, @new);
         }
         finally
@@ -55,10 +56,11 @@ public sealed class ComparisonEngineTests
             File.WriteAllText(Path.Combine(sourceDir, "file1.txt"), "source");
             File.WriteAllText(Path.Combine(destDir, "file1.txt"), "dest");
 
-            var patterns = WildcardMatcher.Compile("");
+            var folderPatterns = WildcardMatcher.CompileFolderPatterns("");
+            var filePatterns = WildcardMatcher.Compile("");
             var progress = new Progress<(int, int)>(_ => { });
 
-            var results = ComparisonEngine.BuildComparison(sourceDir, destDir, patterns, patterns, progress);
+            var results = ComparisonEngine.BuildComparison(sourceDir, destDir, folderPatterns, filePatterns, progress);
 
             var diff = results.Single(r => r.RelativePath == "file1.txt");
             Assert.Equal(FileStatus.Different, diff.Status);
@@ -81,10 +83,11 @@ public sealed class ComparisonEngineTests
             // Create dest-only file
             File.WriteAllText(Path.Combine(destDir, "new.txt"), "content");
 
-            var patterns = WildcardMatcher.Compile("");
+            var folderPatterns = WildcardMatcher.CompileFolderPatterns("");
+            var filePatterns = WildcardMatcher.Compile("");
             var progress = new Progress<(int, int)>(_ => { });
 
-            var results = ComparisonEngine.BuildComparison(sourceDir, destDir, patterns, patterns, progress);
+            var results = ComparisonEngine.BuildComparison(sourceDir, destDir, folderPatterns, filePatterns, progress);
 
             var newFile = results.Single(r => r.RelativePath == "new.txt");
             Assert.Equal(FileStatus.New, newFile.Status);
@@ -109,7 +112,7 @@ public sealed class ComparisonEngineTests
             Directory.CreateDirectory(Path.Combine(destDir, "obj"));
             File.WriteAllText(Path.Combine(destDir, "obj", "file2.obj"), "content");
 
-            var folderPatterns = WildcardMatcher.Compile("bin;obj");
+            var folderPatterns = WildcardMatcher.CompileFolderPatterns("bin;obj");
             var filePatterns = WildcardMatcher.Compile("");
             var progress = new Progress<(int, int)>(_ => { });
 
@@ -136,7 +139,7 @@ public sealed class ComparisonEngineTests
             File.WriteAllText(Path.Combine(sourceDir, "file1.tmp"), "tmp");
             File.WriteAllText(Path.Combine(destDir, "file1.txt"), "content");
 
-            var folderPatterns = WildcardMatcher.Compile("");
+            var folderPatterns = WildcardMatcher.CompileFolderPatterns("");
             var filePatterns = WildcardMatcher.Compile("*.tmp");
             var progress = new Progress<(int, int)>(_ => { });
 
@@ -208,11 +211,12 @@ public sealed class ComparisonEngineTests
                 File.WriteAllText(Path.Combine(destDir, $"file{i}.txt"), $"content{i}");
             }
 
-            var patterns = WildcardMatcher.Compile("");
+            var folderPatterns = WildcardMatcher.CompileFolderPatterns("");
+            var filePatterns = WildcardMatcher.Compile("");
             var progressCalls = new List<(int, int)>();
             var progress = new Progress<(int, int)>(r => progressCalls.Add(r));
 
-            ComparisonEngine.BuildComparison(sourceDir, destDir, patterns, patterns, progress);
+            ComparisonEngine.BuildComparison(sourceDir, destDir, folderPatterns, filePatterns, progress);
 
             // Progress should be reported at most once per 1% step (~1 time for 100 files)
             // We expect at least one report and the last report should be (200, 200)

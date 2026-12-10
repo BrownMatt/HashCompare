@@ -53,7 +53,7 @@
     <Grid Grid.Row="1" Margin="0,10" ColumnDefinitions="*,Auto,*">
 
       <TextBox Grid.Column="0" Width="200" HorizontalAlignment="Left" VerticalAlignment="Center"
-               Watermark="Filter by folder..."
+               Watermark="Filter by folder..." Classes="clearButton"
                Text="{Binding FolderFilterText, Mode=TwoWay}" />
 
       <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Center">
@@ -69,7 +69,7 @@
       </StackPanel>
 
       <TextBox Grid.Column="2" Width="200" HorizontalAlignment="Right" VerticalAlignment="Center"
-               Watermark="Filter by file..."
+               Watermark="Filter by file..." Classes="clearButton"
                Text="{Binding FileFilterText, Mode=TwoWay}" />
     </Grid>
 
@@ -112,9 +112,21 @@
     </StackPanel>
 
     <!-- Row 3: DataGrid -->
-    <DataGrid Grid.Row="3" AutoGenerateColumns="False" IsReadOnly="True"
+    <DataGrid Name="DgResults" Grid.Row="3" AutoGenerateColumns="False" IsReadOnly="True"
               ItemsSource="{Binding FilteredResults}" GridLinesVisibility="All"
               CanUserResizeColumns="True" CanUserSortColumns="False">
+      <DataGrid.ContextMenu>
+        <ContextMenu Opening="RowMenu_Opening">
+          <!-- Headers and visibility are set per row in RowMenu_Opening -->
+          <MenuItem Name="MenuView" Header="View" Click="MenuView_Click" />
+          <MenuItem Name="MenuHide" Header="Hide">
+            <MenuItem Name="MenuHideFile" Click="MenuHideFile_Click" />
+            <MenuItem Name="MenuHideExtension" Click="MenuHideExtension_Click" />
+            <MenuItem Name="MenuHideFolder" Click="MenuHideFolder_Click" />
+          </MenuItem>
+          <MenuItem Name="MenuDelete" Header="Delete file" Click="MenuDelete_Click" />
+        </ContextMenu>
+      </DataGrid.ContextMenu>
       <DataGrid.Columns>
         <!-- Folder Column -->
         <DataGridTextColumn Header="Folder" Width="2*" MinWidth="100" Binding="{Binding Folder}" />
@@ -142,7 +154,7 @@
                         CommandParameter="{Binding}" />
                 <Button Content="Remove from Dest" Margin="2,1" Padding="6,1"
                         IsVisible="{Binding CanRemoveFromDest}"
-                        Command="{Binding #Root.((vm:MainWindowViewModel)DataContext).CopyToDestCommand}"
+                        Command="{Binding #Root.((vm:MainWindowViewModel)DataContext).RemoveFromDestCommand}"
                         CommandParameter="{Binding}" />
                 <Button Content="Replace Dest" Margin="2,1" Padding="6,1"
                         IsVisible="{Binding CanReplaceDest}"
