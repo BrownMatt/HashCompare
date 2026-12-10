@@ -404,7 +404,7 @@ public partial class MainWindow
     /// <summary>MenuItem treats '_' as an access-key marker, so file names need it doubled.</summary>
     private static string EscapeMenuText(string text) => text.Replace("_", "__");
 
-    /// <summary>Opens the single existing copy with the configured viewer or the Windows default app.</summary>
+    /// <summary>Opens the single existing copy with the configured viewer, else the diff tool, else the Windows default app.</summary>
     private void ViewFile_Click(object sender, RoutedEventArgs e)
     {
         if (_menuRow is not { } result)
@@ -428,6 +428,11 @@ public partial class MainWindow
                     : _config.ViewerToolArguments;
                 var args = template.Replace("{file}", file);
                 Process.Start(new ProcessStartInfo(_config.ViewerToolPath, args) { UseShellExecute = false });
+            }
+            else if (!string.IsNullOrWhiteSpace(_config.DiffToolPath) && File.Exists(_config.DiffToolPath))
+            {
+                // The file goes to the diff tool alone; the {left}/{right} argument template does not apply.
+                Process.Start(new ProcessStartInfo(_config.DiffToolPath, $"\"{file}\"") { UseShellExecute = false });
             }
             else
             {
