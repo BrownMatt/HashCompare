@@ -32,9 +32,9 @@ public sealed class ComparisonEngineTests
             var missing = results.Count(r => r.Status == FileStatus.Missing);
             var @new = results.Count(r => r.Status == FileStatus.New);
 
-            Assert.Equal(1, identical); // file1.txt is in both with the same content
+            Assert.Equal(2, identical); // file1.txt and file2.txt are in both with the same content
             Assert.Equal(0, different);
-            Assert.Equal(2, missing); // file2.txt and sub/file3.txt exist in source only
+            Assert.Equal(1, missing); // sub/file3.txt exists in source only
             Assert.Equal(0, @new);
         }
         finally

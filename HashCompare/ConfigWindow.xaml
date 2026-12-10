@@ -26,7 +26,7 @@
 
         <!-- Viewer tool -->
         <TextBlock Grid.Row="0" TextWrapping="Wrap" Margin="0,0,0,4"
-                   Text="Viewer tool (used by the right-click &quot;View&quot; action; leave blank to use the Windows default application):"/>
+                   Text="Viewer tool (used by the right-click &quot;View&quot; action; leave blank to use the diff tool, or the Windows default application if no diff tool is set):"/>
         <DockPanel Grid.Row="1">
             <Button Content="Browse..." DockPanel.Dock="Right" Width="80" Margin="6,0,0,0" Click="BrowseViewerTool_Click"/>
             <TextBox x:Name="TxtViewerToolPath"/>

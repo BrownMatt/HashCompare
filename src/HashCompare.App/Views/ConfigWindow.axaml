@@ -8,7 +8,7 @@
 
     <!-- Viewer tool -->
     <TextBlock Grid.Row="0" TextWrapping="Wrap" Margin="0,0,0,4"
-               Text="Viewer tool (used by the right-click &quot;View&quot; action; leave blank to use the system default application):" />
+               Text="Viewer tool (used by the right-click &quot;View&quot; action; leave blank to use the diff tool, or the system default application if no diff tool is set):" />
     <DockPanel Grid.Row="1">
       <Button DockPanel.Dock="Right" Width="90" Margin="6,0,0,0" Content="Browse..."
               Click="BrowseViewerTool_Click" />

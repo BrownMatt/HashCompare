@@ -96,8 +96,9 @@ By default, **Identical** files are hidden; Different / Missing / New are shown.
 Right-click any row to open a context menu:
 
 - **View** — shown only for **Missing** / **New** rows (the file exists on one side).
-  Opens the one existing copy with the configured **viewer tool**, or with the Windows
-  default application when no viewer is set.
+  Opens the one existing copy with the configured **viewer tool**. When no viewer is set,
+  it falls back to the configured **diff tool** (the file is passed as the only argument),
+  and then to the Windows default application.
 - **Hide ▸** — adds an exclude rule and saves it to the configuration. Matching rows leave
   the grid at once, and the next comparison skips those files. Three choices show the real
   values from the row:
@@ -145,7 +146,8 @@ corrupted, the app falls back to defaults rather than failing to start.
 ### Viewer tool
 
 - **Viewer tool path** — full path to the application used by the right-click **View**
-  action. Leave **blank** to open files with the Windows default application.
+  action. Leave **blank** to open files with the diff tool; when no diff tool is set
+  either, the Windows default application opens them.
 - **Viewer tool arguments** — the argument template passed to the tool. The token `{file}`
   is replaced with the file path. Default: `"{file}"`.
 
