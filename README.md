@@ -63,7 +63,8 @@ tests/
    filters by **folder path**, the right box by **file name**. Both filter live as you type
    and combine with the status checkboxes. Plain text matches anywhere (case-insensitive);
    include `*` or `?` to switch to wildcard matching (e.g. `*.log`, `202?-report*`). The
-   filters stay applied when you re-run a comparison.
+   filters stay applied when you re-run a comparison. While a box has text, a small **✕**
+   appears at its right edge — click it to clear that filter.
 6. **Right-click a row** for more actions: **View** opens the file, **Hide** adds an
    exclude rule for it, and **Delete file** removes it from disk (see below).
 
